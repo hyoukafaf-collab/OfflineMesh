@@ -8,6 +8,5 @@ java {
 }
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 dependencies {
-    api(project(":core:common"))
-    testImplementation(kotlin("test"))
+    implementation(project(":core:model"))
 }

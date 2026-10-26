@@ -24,4 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "OfflineMesh"
 include(":app")
-include(":core:model", ":core:common", ":core:mesh")
+include(":core:model", ":core:mesh")

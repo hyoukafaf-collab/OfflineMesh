@@ -45,8 +45,9 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(project(":core:mesh"))
+    implementation(project(":core:model"))
     implementation("com.google.zxing:core:3.5.4")                          // vẽ mã QR
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0") // quét QR, không cần quyền camera
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
