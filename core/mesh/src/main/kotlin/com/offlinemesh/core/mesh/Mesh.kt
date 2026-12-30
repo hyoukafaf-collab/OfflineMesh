@@ -51,6 +51,14 @@ class Mesh (
         const val HOPS = 16                                         // so buoc chuyen tiep toi da khi moi phat (ttl)
 
         const val SEEN_MAX = 4096                                   // so tin nho de chong trung, qua thi quen tin cu nhat
+
+        const val MAX_PRIVATE_IMAGE = MAX_SIZE - Crypto.TAG_LEN     // anh da nen toi da cua 1 tin anh rieng (byte)
+
+        // Anh luu trong truong text (Outmsg, InMsg) duoi dang ISO-8859-1: 1 ky tu = 1 byte, khong mat du lieu
+        //      -> dung chung tep outbox.bin / inbox.bin, khong doi dinh dang tep
+        fun imageText(bytes: ByteArray): String = String(bytes, Charsets.ISO_8859_1)
+
+        fun imageBytes(text: String): ByteArray = text.toByteArray(Charsets.ISO_8859_1)
     }
 
     private val src = Crypto.idOf(me.publicKey)
@@ -147,6 +155,16 @@ class Mesh (
         return queue(clean, h, Crypto.seal(keyOf(to.publicKey), h, bytes))
     }
 
+    //-------- Gui anh rieng --------
+    // Gui 1 anh da nen (byte) cho 1 lien he: giong tin rieng (ma hoa bang khoa chung, nguoi nhan tra ACK), chi khac loai IMAGE
+    @Synchronized
+    fun sendImage(to: Contact, image: ByteArray): SendResult {
+        if (image.isEmpty()) return SendResult.Empty
+        if (image.size > MAX_PRIVATE_IMAGE) return SendResult.TooLong(image.size, MAX_PRIVATE_IMAGE)
+        val h = header(Type.IMAGE, Crypto.idOf(to.publicKey), image.size + Crypto.TAG_LEN)
+        return queue(imageText(image), h, Crypto.seal(keyOf(to.publicKey), h, image))
+    }
+
     // Tra ACK cho tin rieng vua nhan: than tin = nonce tin goc ma hoa bang khoa chung
     // (chi nguoi nhan that moi tao duoc ACK hop le), luu vao kho trung chuyen de phat lai den khi toi noi
     private fun sendAck(to: Contact, nonce: ByteArray) {
@@ -191,7 +209,9 @@ class Mesh (
         }
         val from = contactOf(h.src) ?: return      // nguoi la: khong co khoa chung, khong doc duoc
         val text = Crypto.open(keyOf(from.publicKey), h, body) ?: return
-        received(InMsg(Type.TEXT, from.publicKey, String(text, Charsets.UTF_8), h.nonce, h.msgId, now()))
+        // tin anh (IMAGE): giu nguyen byte anh, giao dien tu giai nen; tin chu (TEXT): doc UTF-8
+        val shown = if (h.type == Type.IMAGE) imageText(text) else String(text, Charsets.UTF_8)
+        received(InMsg(h.type, from.publicKey, shown, h.nonce, h.msgId, now()))
         sendAck(from, h.nonce)
     }
 
@@ -212,7 +232,7 @@ class Mesh (
         if (seen.put(hex(h.src) + hex(h.nonce), true) != null) return
         when (h.type) {
             Type.TEXTPUBLIC -> onPublic(peer, h, body)
-            Type.TEXT -> onPrivate(peer, h, body)
+            Type.TEXT, Type.IMAGE -> onPrivate(peer, h, body)
             Type.ACK -> onAckMsg(peer, h, body)
         }
     }

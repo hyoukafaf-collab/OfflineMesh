@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import com.google.zxing.client.android.Intents
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanIntentResult
@@ -35,6 +36,9 @@ class MainActivity : ComponentActivity(), Host {
 
     // mo man quet QR (zxing-android-embedded, tu xin quyen camera), phai dang ky khi tao Activity
     private val scanner = registerForActivityResult(ScanContract()) { onScanned(it) }
+
+    // mo trinh chon anh cua he thong (khong can quyen doc bo nho: he thong chi cap quyen doc dung anh duoc chon)
+    private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { onPicked(it) }
 
     //-------- Khung man hinh --------
     // Doi sang man hinh khac (doi trang thai)
@@ -83,6 +87,23 @@ class MainActivity : ComponentActivity(), Host {
         }
         val s = current as? AccountScreen ?: AccountScreen(this).also { go(it) }
         s.onScanned(text)
+    }
+
+    //-------- Chon anh --------
+    // Mo trinh chon anh (chi file anh)
+    override fun pickImage() {
+        picker.launch("image/*")
+    }
+
+    // Chon xong: dua anh ve man nhan rieng dang mo de nen va gui; huy chon thi thoi
+    private fun onPicked(uri: Uri?) {
+        if (uri == null) return
+        val s = current as? PrivateScreen
+        if (s == null) {
+            Toast.makeText(this, "Hãy mở cuộc trò chuyện riêng rồi chọn ảnh lại", Toast.LENGTH_SHORT).show()
+            return
+        }
+        s.onImage(uri)
     }
 
     //-------- Bluetooth --------

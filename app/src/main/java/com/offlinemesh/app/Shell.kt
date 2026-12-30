@@ -138,7 +138,7 @@ class Shell(private val host: Host) {
         app.link?.hasPermissions() != true -> ""
         !app.serviceRunning -> "Chạy nền chưa bật: khi không mở app sẽ không nhận được tin. Bấm để bật."
         app.backgroundAllowed() || app.batteryHintHidden() -> ""
-        else -> "Đang chạy nền. Bấm để tắt tối ưu pin."
+        else -> "Đang chạy nền. Một số máy (Samsung, Xiaomi...) vẫn tự tắt app, bấm để tắt tối ưu pin."
     }
 
     // So may gan tren thanh tren; dong nhac Bluetooth / chay nen chi hien khi co van de

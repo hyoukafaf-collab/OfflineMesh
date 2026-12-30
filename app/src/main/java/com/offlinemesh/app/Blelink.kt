@@ -34,8 +34,11 @@ import android.os.ParcelUuid
 import android.os.SystemClock
 import com.offlinemesh.core.mesh.Link
 import com.offlinemesh.core.mesh.LinkListener
+import com.offlinemesh.core.model.FRAME_LIMIT
 import com.offlinemesh.core.model.FRAME_MAX
 import com.offlinemesh.core.model.Frame
+import com.offlinemesh.core.model.join
+import com.offlinemesh.core.model.split
 import com.offlinemesh.core.model.toBytes
 import java.util.ArrayDeque
 import java.util.UUID
@@ -50,6 +53,9 @@ import java.util.UUID
  *      Moi thao tac Bluetooth chay tren 1 luong rieng (ble) nen trang thai ket noi khong can khoa
  *      Khong quet trang thai dinh ky: kiem tra lai khi mo app, khi bam Gui va khi Bluetooth bat / tat
  */
+// Hien tai: gap nhau la may khach xin MTU lon nhat (517), may kia tra ve muc ho tro, 2 ben dung chung MTU do
+//      Moi ket noi cat lai tin theo MTU cua no: co frame = MTU - 3 (toi da FRAME_LIMIT 512), MTU nen 64 -> frame 61
+//      Mesh van luu ban cat nen 61 byte; ket noi MTU lon gui it frame hon, nhanh hon
 @SuppressLint("MissingPermission")      // quyen duoc kiem trong check() truoc khi bat
 class BleLink(private val ctx: Context, private val myId: ByteArray) : Link {
     companion object {
@@ -259,12 +265,22 @@ class BleLink(private val ctx: Context, private val myId: ByteArray) : Link {
         if (!p.busy) pump(p)
     }
 
+    // Co frame cua 1 ket noi: MTU - 3 byte ATT, khong qua FRAME_LIMIT (ket noi san sang luon co MTU >= MIN_MTU)
+    private fun frameSize(p: Peer): Int = minOf(p.mtu - 3, FRAME_LIMIT)
+
     // Link.send: chon cac ket noi san sang, dua vao hang doi tren luong ble, tra ve ngay
+    // Hien tai: ghep lai noi dung tin roi cat lai theo co frame cua tung ket noi (cung co frame thi chi cat 1 lan)
     override fun send(frames: List<Frame>, to: String?, except: String?): Boolean {
         val targets = readyKeys.filter { (to == null || it == to) && it != except }
         if (targets.isEmpty()) return false
-        val raws = frames.map { it.toBytes() }
-        handler.post { for (k in targets) enqueue(k, raws) }
+        val (h, body) = join(frames)
+        handler.post {
+            val cut = HashMap<Int, List<ByteArray>>()
+            for (k in targets) {
+                val p = peers[k] ?: continue
+                enqueue(k, cut.getOrPut(frameSize(p)) { split(h, body, frameSize(p)).map { it.toBytes() } })
+            }
+        }
         return true
     }
 

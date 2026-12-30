@@ -3,6 +3,7 @@ package com.offlinemesh.app
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -13,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -28,6 +30,7 @@ interface Host {
     fun askBackground()     // dich vu chay nen chua chay thi bat lai; dang chay thi mo hop thoai bo toi uu pin
     fun refresh()           // ve lai khung (thanh tab, dong trang thai) va man hinh hien tai, vd sau khi them ban / doi ten
     fun scanQr()            // mo camera quet ma QR cua ban be, ket qua dua ve man Ma QR (AccountScreen.onScanned)
+    fun pickImage()         // mo trinh chon anh cua he thong, ket qua dua ve man nhan rieng dang mo (PrivateScreen.onImage)
 }
 
 /**
@@ -52,6 +55,8 @@ abstract class Screen(protected val host: Host) {
         val FAINT = Color.rgb(138, 152, 149)        // chu mo
         val ACCENT = Color.rgb(127, 212, 196)       // xanh ngoc
         val WARN = Color.rgb(242, 179, 168)         // canh bao (hong cam)
+
+        const val IMAGE_DP = 240                    // be rong anh trong bong tin (dp)
     }
 
     protected val ctx: Context get() = host.context
@@ -120,7 +125,8 @@ abstract class Screen(protected val host: Host) {
 
     // 1 bong tin: tin minh ben phai, tin nguoi khac ben trai; bam giu de sao chep noi dung
     // head: dong nguoi gui (null = khong hien), onHead: bam vao dong nguoi gui
-    protected fun bubble(mine: Boolean, head: String?, text: String, meta: String, onHead: (() -> Unit)? = null): View {
+    // image: tin anh (khac null thi hien anh thay cho chu, khong co sao chep)
+    protected fun bubble(mine: Boolean, head: String?, text: String, meta: String, onHead: (() -> Unit)? = null, image: Bitmap? = null): View {
         val box = column().apply {
             background = if (mine) round(MINE) else round(OTHER, LINE)
             setPadding(dp(12), dp(6), dp(12), dp(6))
@@ -129,9 +135,18 @@ abstract class Screen(protected val host: Host) {
             setTextColor(ACCENT)
             if (onHead != null) setOnClickListener { onHead() }
         })
-        box.addView(label(text, 16f).apply { maxWidth = (ctx.resources.displayMetrics.widthPixels * 0.72).toInt() })
+        if (image != null) {
+            // phong anh nho len rong IMAGE_DP, giu ti le
+            val w = dp(IMAGE_DP)
+            box.addView(ImageView(ctx).apply {
+                setImageBitmap(image)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(w, maxOf(1, w * image.height / maxOf(1, image.width))).apply { topMargin = dp(2) })
+        } else {
+            box.addView(label(text, 16f).apply { maxWidth = (ctx.resources.displayMetrics.widthPixels * 0.72).toInt() })
+        }
         box.addView(label(meta, 12f, gray = true))
-        box.setOnLongClickListener {
+        if (image == null) box.setOnLongClickListener {
             copy(text)
             true
         }
@@ -145,7 +160,8 @@ abstract class Screen(protected val host: Host) {
 
     // Dung man tro chuyen: dong gioi thieu tren cung, danh sach tin (cuon), dong nhac + o nhap + nut Gui o duoi
     // action: view nho cuoi dong gioi thieu (vd "⋮" mo menu Doi ten / Xoa ban o nhan rieng), null = khong co
-    protected fun chatView(info: String, reminder: String, hint: String, max: Int, action: View? = null, onSend: (String) -> Unit): Chat {
+    // tool: view nho ben trai o nhap (vd nut gui anh o nhan rieng), null = khong co
+    protected fun chatView(info: String, reminder: String, hint: String, max: Int, action: View? = null, tool: View? = null, onSend: (String) -> Unit): Chat {
         val root = column()
         root.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -190,6 +206,7 @@ abstract class Screen(protected val host: Host) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(4), dp(12), dp(8))
+            if (tool != null) addView(tool)
             addView(field, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(send, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(8) })
         }

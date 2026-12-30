@@ -160,14 +160,15 @@ class MeshApp : Application() {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = getSystemService(NotificationManager::class.java) ?: return
         val c = contacts.firstOrNull { it.publicKey.contentEquals(m.from) }
-        val priv = m.type == Type.TEXT
+        val priv = m.type == Type.TEXT || m.type == Type.IMAGE
+        val body = if (m.type == Type.IMAGE) "[Ảnh]" else m.text     // tin anh: khong hien byte anh trong thong bao
         val who = c?.name ?: ("người lạ " + Crypto.fingerprintOf(m.from).take(4))
         val id = if (priv) 1000 + (m.from.contentHashCode() and 0xFFFF) else NOTI_PUBLIC
         val n = Notification.Builder(this, CH_MSG)
             .setSmallIcon(android.R.drawable.stat_notify_chat)
             .setContentTitle(if (priv) "Tin riêng từ $who" else "Tin công khai từ $who")
-            .setContentText(m.text)
-            .setStyle(Notification.BigTextStyle().bigText(m.text))
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .setVisibility(if (priv) Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(if (priv) m.from.hex() else null, id))

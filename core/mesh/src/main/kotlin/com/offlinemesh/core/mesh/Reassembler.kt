@@ -12,6 +12,8 @@ import com.offlinemesh.core.model.nextMsgId
  *      Du size byte va du total frame: tra ve (header, body)
  *      Khong co bo hen gio: tin ghep do qua TIMEOUT_MS bi bo khi frame tiep theo den
  */
+// Hien tai: TIMEOUT_MS tinh tu frame gan nhat (tin dai toi 255 frame qua ket noi MTU 64 co the mat hon 10 giay)
+//      frame moi ket noi co the dai ngan khac nhau (cat theo MTU), chi can du size byte va du total frame
 class Reassembler(private val now: () -> Long) {
     companion object {
         const val TIMEOUT_MS = 10_000L      // tin ghep do qua thoi gian nay thi bo
@@ -23,6 +25,7 @@ class Reassembler(private val now: () -> Long) {
         var len = 0                 // so byte da co
         var lastId = h.msgId        // msgId cua frame vua nhan
         var frames = 1              // so frame da nhan
+        var lastAt = startAt        // thoi diem nhan frame gan nhat
     }
 
     private val parts = HashMap<String, Part>()
@@ -49,11 +52,12 @@ class Reassembler(private val now: () -> Long) {
         }
         is Frame.Next -> {
             val p = parts[peer]
-            if (p == null || now() - p.startAt > TIMEOUT_MS || f.msgId != nextMsgId(p.lastId) || p.len + f.data.size > p.h.size) {
+            if (p == null || now() - p.lastAt > TIMEOUT_MS || f.msgId != nextMsgId(p.lastId) || p.len + f.data.size > p.h.size) {
                 parts.remove(peer)
                 null
             } else {
                 p.lastId = f.msgId
+                p.lastAt = now()
                 p.frames++
                 fill(peer, p, f.data)
             }
